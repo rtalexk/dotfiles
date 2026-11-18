@@ -31,3 +31,25 @@ defaults write NSGlobalDomain ApplePressAndHoldEnabled -bool false
 defaults write com.apple.finder QLInlinePreviewMinimumSupportedSize -int 514
 killall Finder
 ```
+
+Cmd+M (minimize) is disabled the same way the UI does it, under **Keyboard →
+Keyboard Shortcuts → Windows → General → Minimize**. Log out for it to take
+effect.
+
+```bash
+defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys -dict-add 233 \
+  '<dict><key>enabled</key><false/><key>value</key><dict><key>parameters</key><array><integer>109</integer><integer>46</integer><integer>1048576</integer></array><key>type</key><string>standard</string></dict></dict>'
+```
+
+Cmd+H (hide) has no such toggle, so it is rebound to Cmd+Opt+Ctrl+Shift+H. The
+Hide menu item carries the app's name, so each app needs its own entry and an
+app installed later keeps Cmd+H until it is added. Restart running apps for it
+to take effect.
+
+```bash
+for d in /Applications /Applications/Utilities /System/Applications /System/Applications/Utilities "$HOME/Applications"; do
+  ls "$d" 2>/dev/null | sed -n 's/\.app$//p'
+done | sort -u | while read -r name; do
+  defaults write -g NSUserKeyEquivalents -dict-add "Hide $name" '@~^$h'
+done
+```
