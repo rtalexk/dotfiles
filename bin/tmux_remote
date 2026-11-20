@@ -5,7 +5,7 @@
 # Usage: tmux_remote [local-name]
 # Env:   REMOTE_HOST     ssh target, required (user@host)
 #        REMOTE_SESSION  remote tmux session, required
-#        REMOTE_PREFIX   prefix for that session (default C-a)
+#        REMOTE_PREFIX   second prefix for that session (default C-a)
 
 set -euo pipefail
 
@@ -17,9 +17,10 @@ remote_session="$REMOTE_SESSION"
 remote_prefix="${REMOTE_PREFIX:-C-a}"
 local_session="${1:-remote}"
 
-# A non-interactive ssh shell lacks Homebrew on PATH; the distinct prefix keeps
-# the nested tmux from swallowing the local one.
-remote_cmd="PATH=/opt/homebrew/bin:/usr/local/bin:\$PATH tmux set-option -t '$remote_session' prefix '$remote_prefix' \\; attach-session -t '$remote_session'"
+# A non-interactive ssh shell lacks Homebrew on PATH. prefix2 adds a key the
+# local tmux does not use without taking the session's own prefix from anyone
+# sitting at the remote machine.
+remote_cmd="PATH=/opt/homebrew/bin:/usr/local/bin:\$PATH tmux set-option -t '$remote_session' prefix2 '$remote_prefix' \\; attach-session -t '$remote_session'"
 
 if ! tmux has-session -t "=$local_session" 2>/dev/null; then
   window_id="$(tmux new-session -d -P -F '#{window_id}' -s "$local_session")"
