@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Opens (or resumes) a local tmux session whose only window attaches to a tmux
+# session on another machine, so it switches like any other local session.
+#
+# Usage: tmux_remote [local-name]
+# Env:   REMOTE_HOST     ssh target, required (user@host)
+#        REMOTE_SESSION  remote tmux session, required
+#        REMOTE_PREFIX   prefix for that session (default C-a)
+
+set -euo pipefail
+
+: "${REMOTE_HOST:?set REMOTE_HOST (user@host)}"
+: "${REMOTE_SESSION:?set REMOTE_SESSION (remote tmux session name)}"
+
+host="$REMOTE_HOST"
+remote_session="$REMOTE_SESSION"
+remote_prefix="${REMOTE_PREFIX:-C-a}"
+local_session="${1:-remote}"
+
+# A non-interactive ssh shell lacks Homebrew on PATH; the distinct prefix keeps
+# the nested tmux from swallowing the local one.
+remote_cmd="PATH=/opt/homebrew/bin:/usr/local/bin:\$PATH tmux set-option -t '$remote_session' prefix '$remote_prefix' \\; attach-session -t '$remote_session'"
+
+if ! tmux has-session -t "=$local_session" 2>/dev/null; then
+  window_id="$(tmux new-session -d -P -F '#{window_id}' -s "$local_session")"
+  # Without this a failed ssh closes the window and the error vanishes with it.
+  tmux set-option -w -t "$window_id" remain-on-exit on
+  tmux respawn-window -k -t "$window_id" "ssh -t '$host' \"$remote_cmd\""
+fi
+
+if [ -n "${TMUX:-}" ]; then
+  tmux switch-client -t "=$local_session"
+else
+  tmux attach-session -t "=$local_session"
+fi
