@@ -17,6 +17,8 @@
 -- Vim Tmux Navigator
 -- WhichKey
 
+local buho_navigator = (vim.env.PROJECTS or '') .. '/buho/main/editors/vim-buho-navigator'
+
 return {
   { -- "gc" to comment visual regions/lines
     'numToStr/Comment.nvim',
@@ -727,6 +729,8 @@ return {
 
   { -- Seamlessly navigate between Tmux and Nvim panes
     'christoomey/vim-tmux-navigator',
+    -- buho runs each pane as its own tmux window, so tmux has no pane to move to
+    cond = vim.env.BUHO_PANE == nil,
     cmd = {
       'TmuxNavigateLeft',
       'TmuxNavigateDown',
@@ -741,5 +745,12 @@ return {
       { '<c-l>', '<cmd><C-U>TmuxNavigateRight<cr>' },
       { '<c-\\>', '<cmd><C-U>TmuxNavigatePrevious<cr>' },
     },
+  },
+
+  { -- Ctrl-h/j/k/l across Neovim splits and buho panes
+    dir = buho_navigator,
+    name = 'vim-buho-navigator',
+    cond = vim.env.BUHO_PANE ~= nil and vim.fn.isdirectory(buho_navigator) == 1,
+    lazy = false,
   },
 }
