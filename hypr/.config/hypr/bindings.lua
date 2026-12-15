@@ -29,3 +29,6 @@
 
 -- Screenshot of a region, to the clipboard only (key 4 is code:13, as in Omarchy's workspace bindings).
 o.bind("ALT + CTRL + SHIFT + code:13", "Screenshot region to clipboard", "omarchy capture screenshot region copy")
+
+-- Screenshot of the full screen, to the clipboard only (key 3 is code:12).
+o.bind("ALT + CTRL + SHIFT + code:12", "Screenshot screen to clipboard", "omarchy capture screenshot fullscreen copy")
