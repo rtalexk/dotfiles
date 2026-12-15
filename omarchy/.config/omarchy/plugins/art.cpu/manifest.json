@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "art.cpu",
+  "name": "CPU",
+  "version": "1.0.0",
+  "author": "art",
+  "description": "CPU usage in the bar",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "CPU",
+    "description": "CPU usage in the bar",
+    "category": "System",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

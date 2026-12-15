@@ -129,9 +129,9 @@ find "$HOME/.config" -maxdepth 1 -type l -exec sh -c '[ ! -e "$1" ] && rm "$1"' 
 mkdir -p "$HOME/.claude" "$HOME/.config/opencode" "$XDG_CONFIG_HOME/git" "$XDG_CONFIG_HOME/ghostty"
 
 STOW_PACKAGES=(shell tmux nvim terminal git-tools demux agents)
-# Hyprland input settings (CapsLock as Escape, natural scrolling, gestures)
+# Hyprland and Omarchy shell settings (input, bindings, the bar and its CPU plugin)
 if [ "$OS" = linux ]; then
-    STOW_PACKAGES+=(hypr)
+    STOW_PACKAGES+=(hypr omarchy)
 fi
 
 # Stow aborts when a real file already sits where it wants a link, and the apps
