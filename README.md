@@ -27,6 +27,9 @@ Linux notes:
   region screenshot to the clipboard. Do not combine
   `caps:escape` with `omarchy:shift_caps_compose`, which rebinds the same key and
   wins. Hyprland reloads the file on save.
+- `omarchy/.config/omarchy/` is stowed on Linux only: `shell.json` (bar layout, idle,
+  dock) and the `art.cpu` bar plugin that shows the CPU usage. Omarchy writes
+  `shell.json` through the link, so `omarchy bar put` and friends edit the repo file.
 
 ## Manual macOS setup
 

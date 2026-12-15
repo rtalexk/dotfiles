@@ -55,6 +55,8 @@ Configurations are organized by tool category and symlinked to `$XDG_CONFIG_HOME
   - Contains `.config/alacritty/`, `.config/ghostty/`, `.config/zellij/`
 - **hypr/**: Hyprland overrides, stowed on Linux only
   - Contains `.config/hypr/input.lua` (CapsLock as Escape, natural scroll, three-finger workspace swipe) and `.config/hypr/bindings.lua` (region screenshot to the clipboard)
+- **omarchy/**: Omarchy shell config, stowed on Linux only
+  - Contains `.config/omarchy/shell.json` and the `art.cpu` bar plugin (`.config/omarchy/plugins/art.cpu/`, CPU usage from `/proc/stat`)
 - **git-tools/**: Git workflow and session management tools
   - Contains `.config/lazygit/`, `.config/gh-dash/`, and `.config/gitmux/`
 - **agents/**: Coding agent configuration
