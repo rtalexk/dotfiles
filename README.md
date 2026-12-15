@@ -6,6 +6,28 @@ Setup script is also WIP
 
 ![NeoVim](/assets/neovim.png)
 
+## Setup
+
+`./setup` installs the packages and links every config with stow, on macOS
+(Homebrew) and on Arch-based Linux (pacman, with yay for the AUR). It backs up
+what would block stow to `*.pre-dotfiles.bak`.
+
+```bash
+git clone --recurse-submodules git@github.com:rtalexk/dotfiles.git
+cd dotfiles && ./setup
+```
+
+Linux notes:
+
+- The login shell is changed to zsh at the end, which asks for the password.
+- Ghostty reads `terminal/.config/ghostty/linux.conf` through `platform.conf`, a
+  link `setup` creates. It takes the colors of the current Omarchy theme.
+- `hypr/.config/hypr/{input,bindings}.lua` are stowed on Linux only: CapsLock as Escape,
+  natural scrolling, the three-finger workspace swipe and Alt+Ctrl+Shift+4 for a
+  region screenshot to the clipboard. Do not combine
+  `caps:escape` with `omarchy:shift_caps_compose`, which rebinds the same key and
+  wins. Hyprland reloads the file on save.
+
 ## Manual macOS setup
 
 Not managed by `setup`, these have to be redone by hand on a new machine.

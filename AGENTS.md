@@ -4,13 +4,16 @@ This file provides guidance to coding agents when working with code in this repo
 
 ## Repository Overview
 
-This is a personal dotfiles repository that manages configuration files and development environment setup for macOS. The repository includes configurations for terminal applications, editors, shell environments, and custom utility scripts.
+This is a personal dotfiles repository that manages configuration files and development environment setup for macOS and Arch-based Linux (Omarchy). The repository includes configurations for terminal applications, editors, shell environments, and custom utility scripts.
 
 ## Key Components
 
 ### Setup and Installation
 
-- **Main setup script**: `./setup` - Primary installation script that symlinks configurations and installs dependencies
+- **Main setup script**: `./setup` - Primary installation script that symlinks configurations and installs dependencies. It branches on `uname`: Homebrew on macOS, pacman plus yay (AUR: `sesh-bin`, `rtk`) on Linux
+- **Clipboard**: `bin/clip` copies stdin with `pbcopy`, `wl-copy`, `xclip` or `xsel`, whichever exists. Tmux and the scripts call it instead of `pbcopy`
+- **Ghostty per OS**: the shared `config` ends with an optional include of `platform.conf`. Setup links it to `linux.conf` on Linux (gitignored) and leaves it out on macOS
+- **Neovim and Ghostty configs already on the machine**: setup moves a non-stow `~/.config/nvim` and `~/.config/ghostty/config` aside as `*.pre-dotfiles.bak`
 - **XDG_CONFIG_HOME**: Optional. Setup exports `$HOME/.config` when it is unset
 - **Machine-local config**: Creates `shell/.config/shell/machine` from `shell/.config/shell/machine.example` if it doesn't exist. It holds what is true of this machine alone, starting with `DOTFILES_PRIVATE_REPO`. Employer and client configuration lives in the private repo, not here. Setup warns when the file this replaced, `shell/.config/shell/work`, is still present, because nothing sources it any more
 - **Submodules**: Clone with `--recurse-submodules`, or let `./setup` run `git submodule update --init --recursive`. Two vendored themes are submodules: `terminal/.config/alacritty/themes` (alacritty-theme) and `tmux/.config/tmux/plugins/catppuccin/tmux` (pinned to v2.1.3). A plain clone leaves both directories empty and the tmux status modules fail to load.
@@ -50,6 +53,8 @@ Configurations are organized by tool category and symlinked to `$XDG_CONFIG_HOME
   - Contains `.config/shell/` for aliases and user config, plus `.zshrc`
 - **terminal/**: Terminal emulator configurations
   - Contains `.config/alacritty/`, `.config/ghostty/`, `.config/zellij/`
+- **hypr/**: Hyprland overrides, stowed on Linux only
+  - Contains `.config/hypr/input.lua` (CapsLock as Escape, natural scroll, three-finger workspace swipe) and `.config/hypr/bindings.lua` (region screenshot to the clipboard)
 - **git-tools/**: Git workflow and session management tools
   - Contains `.config/lazygit/`, `.config/gh-dash/`, and `.config/gitmux/`
 - **agents/**: Coding agent configuration
