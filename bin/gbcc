@@ -7,4 +7,4 @@ if ! is_git_repo; then
     exit 1
 fi
 
-git rev-parse --abbrev-ref HEAD | pbcopy
+git rev-parse --abbrev-ref HEAD | clip

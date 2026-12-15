@@ -23,7 +23,7 @@ STRIPPED=$(perl -0777 -pe 's{/\*.*?\*/}{}gs' "$FILE" | grep -v '^[[:space:]]*$')
 CHARS=$(printf '%s' "$STRIPPED" | wc -c | tr -d ' ')
 
 if [ "${2:-}" = "--copy" ]; then
-  printf '%s' "$STRIPPED" | pbcopy
+  printf '%s' "$STRIPPED" | clip
   echo "Copied to clipboard: $CHARS characters" >&2
 else
   printf '%s\n' "$STRIPPED"
