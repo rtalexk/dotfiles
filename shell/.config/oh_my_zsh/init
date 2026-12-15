@@ -76,8 +76,8 @@ plugins=(
   git
   zsh-autosuggestions
   ruby
-  macos
 )
+[[ "$OSTYPE" == darwin* ]] && plugins+=(macos)
 
 source $ZSH/oh-my-zsh.sh
 
