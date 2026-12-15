@@ -16,6 +16,14 @@ function sanitize(message: string): string {
   return flat.length > MAX_MESSAGE ? `${flat.slice(0, MAX_MESSAGE)}…` : flat;
 }
 
+function soundCommand(macSound: string, freedesktopSound: string): string {
+  if (process.platform === "darwin") {
+    return `afplay /System/Library/Sounds/${macSound}.aiff >/dev/null 2>&1 &`;
+  }
+
+  return `paplay /usr/share/sounds/freedesktop/stereo/${freedesktopSound}.oga >/dev/null 2>&1 &`;
+}
+
 function stateCommand(state: State, message: string, hook: string, force = false): string {
   const options = force ? " --force" : "";
   const completionOption = state === "done" || state === "error" ? " --set-state-error" : "";
@@ -64,6 +72,10 @@ export function createDemuxHooks(runCommand: RunCommand): Hooks {
   let activeSessionID: string | undefined;
   let errored = false;
 
+  function playSound(macSound: string, freedesktopSound: string): void {
+    runCommand(soundCommand(macSound, freedesktopSound));
+  }
+
   function working(): void {
     runCommand(stateCommand("working", "on it", "OpenCode.working", true));
     errored = false;
@@ -71,18 +83,18 @@ export function createDemuxHooks(runCommand: RunCommand): Hooks {
 
   function waiting(message: string, hook: string): void {
     runCommand(stateCommand("waiting", message, hook));
-    runCommand("afplay /System/Library/Sounds/Ping.aiff >/dev/null 2>&1 &");
+    playSound("Ping", "message");
   }
 
   function failed(message: string, hook: string): void {
     runCommand(stateCommand("error", message, hook, true));
-    runCommand("afplay /System/Library/Sounds/Submarine.aiff >/dev/null 2>&1 &");
+    playSound("Submarine", "dialog-warning");
     errored = true;
   }
 
   function done(): void {
     runCommand(stateCommand("done", "task complete", "OpenCode.session.idle"));
-    runCommand("afplay /System/Library/Sounds/Glass.aiff >/dev/null 2>&1 &");
+    playSound("Glass", "complete");
   }
 
   return {
