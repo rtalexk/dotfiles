@@ -16,5 +16,9 @@ fi
 if $echo_only; then
   echo "$url"
 else
-  open "$url"
+  if command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$url"
+  else
+    open "$url"
+  fi
 fi

@@ -10,6 +10,11 @@ if [[ "$OSTYPE" == darwin* ]]; then
       gsub(/[ ;."]/, "", layout)
       print toupper(substr(layout, 1, 2))
     }'
+elif command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+  # XKB code of the active layout of the main keyboard, e.g. "latam" or "us".
+  hyprctl devices -j 2>/dev/null |
+    jq -r '[.keyboards[] | select(.main)][0] | (.layout | split(",")) [.active_layout_index // 0]' 2>/dev/null |
+    tr '[:lower:]' '[:upper:]'
 else
   echo "󰖭 "
 fi
