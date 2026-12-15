@@ -2,6 +2,18 @@
 
 set -e
 
+# The script works relative to the repository, wherever it is called from
+cd "$(dirname "$(readlink -f "$0")")"
+
+case "$(uname -s)" in
+    Darwin) OS=macos ;;
+    Linux) OS=linux ;;
+    *)
+        echo "Unsupported operating system: $(uname -s)"
+        exit 1
+        ;;
+esac
+
 # Colors for output
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
@@ -28,22 +40,37 @@ fi
 
 mkdir -p "$XDG_CONFIG_HOME" "$HOME/.local/bin"
 
-# Check brew is installed
-if ! command -v brew &>/dev/null; then
-    echo "Homebrew not found, please install it first from https://brew.sh/"
-    exit 1
-fi
+# Package manager and the tools setup itself needs
+if [ "$OS" = macos ]; then
+    if ! command -v brew &>/dev/null; then
+        echo "Homebrew not found, please install it first from https://brew.sh/"
+        exit 1
+    fi
 
-# Check gh cli is installed
-if ! command -v gh &>/dev/null; then
-    log "Installing GitHub CLI..."
-    brew install gh
-fi
+    if ! command -v gh &>/dev/null; then
+        log "Installing GitHub CLI..."
+        brew install gh
+    fi
 
-# Check stow is installed
-if ! command -v stow &>/dev/null; then
-    log "Installing stow..."
-    brew install stow
+    if ! command -v stow &>/dev/null; then
+        log "Installing stow..."
+        brew install stow
+    fi
+else
+    if ! command -v pacman &>/dev/null; then
+        echo "pacman not found: the Linux setup supports Arch-based systems (Omarchy)"
+        exit 1
+    fi
+
+    # zsh and curl are needed before Oh My Zsh, stow before the configs are linked
+    log "Installing base packages with pacman..."
+    sudo pacman -S --needed --noconfirm base-devel git curl wget unzip stow zsh github-cli
+    success "Base packages installed"
+
+    if ! command -v yay &>/dev/null; then
+        echo "yay not found, it is needed for the AUR packages (sesh, rtk)"
+        exit 1
+    fi
 fi
 
 # Machine-local settings, in no repository
@@ -69,12 +96,25 @@ if [ ! -d "$HOME/.oh-my-zsh" ]; then
 fi
 
 # Oh My Zsh writes its own .zshrc when none exists, which then blocks stow
-for target in "$HOME/.zshrc" "$HOME/.tmux.conf"; do
+for target in "$HOME/.zshrc" "$HOME/.tmux.conf" "$XDG_CONFIG_HOME/ghostty/config" "$XDG_CONFIG_HOME/hypr/input.lua" "$XDG_CONFIG_HOME/hypr/bindings.lua"; do
     if [ -f "$target" ] && [ ! -L "$target" ]; then
-        log "Backing up existing $(basename "$target") to $target.pre-dotfiles.bak"
+        log "Backing up existing $target to $target.pre-dotfiles.bak"
         mv "$target" "$target.pre-dotfiles.bak"
     fi
 done
+
+# A Neovim config that is not ours (the Omarchy LazyVim starter, for one) would
+# be merged file by file with this one. Stow-managed directories hold only symlinks.
+if [ -d "$XDG_CONFIG_HOME/nvim" ] && [ ! -L "$XDG_CONFIG_HOME/nvim" ] &&
+    [ -n "$(find "$XDG_CONFIG_HOME/nvim" -type f ! -type l -print -quit)" ]; then
+    log "Backing up existing nvim config to $XDG_CONFIG_HOME/nvim.pre-dotfiles.bak"
+    mv "$XDG_CONFIG_HOME/nvim" "$XDG_CONFIG_HOME/nvim.pre-dotfiles.bak"
+fi
+
+# Ghostty reads OS specific settings through this link, which is not tracked
+if [ "$OS" = linux ]; then
+    ln -sfn linux.conf "$PWD/terminal/.config/ghostty/platform.conf"
+fi
 
 # Stow packages (must run before external deps that clone into config dirs)
 log "Stowing configurations..."
@@ -86,9 +126,31 @@ find "$HOME/.config" -maxdepth 1 -type l -exec sh -c '[ ! -e "$1" ] && rm "$1"' 
 # stow whole-links a directory the target lacks, which would send the runtime
 # state these tools write into their config directories straight into this
 # repository
-mkdir -p "$HOME/.claude" "$HOME/.config/opencode" "$XDG_CONFIG_HOME/git"
+mkdir -p "$HOME/.claude" "$HOME/.config/opencode" "$XDG_CONFIG_HOME/git" "$XDG_CONFIG_HOME/ghostty"
 
-stow --restow --dir="$PWD" --target="$HOME" shell tmux nvim terminal git-tools demux agents
+STOW_PACKAGES=(shell tmux nvim terminal git-tools demux agents)
+# Hyprland input settings (CapsLock as Escape, natural scrolling, gestures)
+if [ "$OS" = linux ]; then
+    STOW_PACKAGES+=(hypr)
+fi
+
+# Stow aborts when a real file already sits where it wants a link, and the apps
+# create several of these on their own (Omarchy writes lazygit, alacritty and
+# opencode configs). Ask stow what it would refuse and move those files aside.
+backup_stow_conflicts() {
+    local conflicts target
+    conflicts="$(stow --no --dir="$PWD" --target="$HOME" "${STOW_PACKAGES[@]}" 2>&1 |
+        sed -n -e 's/.*over existing target \(.*\) since neither.*/\1/p' \
+            -e 's/.*existing target is not owned by stow: //p')"
+    while IFS= read -r target; do
+        [ -n "$target" ] || continue
+        log "Backing up existing $HOME/$target to $HOME/$target.pre-dotfiles.bak"
+        mv "$HOME/$target" "$HOME/$target.pre-dotfiles.bak"
+    done <<<"$conflicts"
+}
+
+backup_stow_conflicts
+stow --restow --dir="$PWD" --target="$HOME" "${STOW_PACKAGES[@]}"
 success "Configurations stowed"
 
 # Private config, cloned beside the worktrees so no worktree has to ignore it
@@ -115,16 +177,18 @@ if [ ! -e "$HOME/.claude/settings.json" ]; then
 fi
 
 # $BRAIN notes vault, lives in iCloud and is linked into ~/Documents
-BRAIN_TARGET="${ICLOUD:-$HOME/Library/Mobile Documents/com~apple~CloudDocs}/Notes"
-BRAIN_LINK="$HOME/Documents/Notes"
-if [ ! -d "$BRAIN_TARGET" ]; then
-    log "iCloud Notes not found, skipping \$BRAIN link"
-elif [ -e "$BRAIN_LINK" ] && [ ! -L "$BRAIN_LINK" ]; then
-    log "$BRAIN_LINK exists and is not a symlink, leaving it alone"
-else
-    mkdir -p "$(dirname "$BRAIN_LINK")"
-    ln -sfn "$BRAIN_TARGET" "$BRAIN_LINK"
-    success "\$BRAIN linked to iCloud Notes"
+if [ "$OS" = macos ]; then
+    BRAIN_TARGET="${ICLOUD:-$HOME/Library/Mobile Documents/com~apple~CloudDocs}/Notes"
+    BRAIN_LINK="$HOME/Documents/Notes"
+    if [ ! -d "$BRAIN_TARGET" ]; then
+        log "iCloud Notes not found, skipping \$BRAIN link"
+    elif [ -e "$BRAIN_LINK" ] && [ ! -L "$BRAIN_LINK" ]; then
+        log "$BRAIN_LINK exists and is not a symlink, leaving it alone"
+    else
+        mkdir -p "$(dirname "$BRAIN_LINK")"
+        ln -sfn "$BRAIN_TARGET" "$BRAIN_LINK"
+        success "\$BRAIN linked to iCloud Notes"
+    fi
 fi
 
 # Tmux Package Manager
@@ -144,54 +208,97 @@ if [ ! -d "${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/plugins/zsh-autosuggestions" ]
 fi
 
 # Install packages
-log "Installing packages with Homebrew..."
+if [ "$OS" = macos ]; then
+    log "Installing packages with Homebrew..."
 
-brew install rg fd gnu-sed wget fzf zoxide direnv
-success "General utility packages installed"
+    brew install rg fd gnu-sed wget fzf zoxide direnv
+    success "General utility packages installed"
 
-# brew install --cask alacritty
-brew install --cask ghostty
-success "Ghostty installed"
+    # brew install --cask alacritty
+    brew install --cask ghostty
+    success "Ghostty installed"
 
-brew install nvim
-success "Neovim installed"
+    brew install nvim
+    success "Neovim installed"
 
-brew install tree-sitter-cli
-success "Tree-sitter CLI installed"
+    brew install tree-sitter-cli
+    success "Tree-sitter CLI installed"
 
-brew install glow
-success "Glow installed"
+    brew install glow
+    success "Glow installed"
 
-brew install tmux
-success "Tmux installed"
+    brew install tmux
+    success "Tmux installed"
 
-brew install sesh
-success "Sesh installed"
+    brew install sesh
+    success "Sesh installed"
 
-brew install font-hack-nerd-font
-success "Hack Nerd Font installed"
+    brew install font-hack-nerd-font
+    success "Hack Nerd Font installed"
 
-brew install --cask raycast
-success "Raycast installed"
+    brew install --cask raycast
+    success "Raycast installed"
 
-brew install go
-success "Go installed"
+    brew install go
+    success "Go installed"
 
-brew install jesseduffield/lazygit/lazygit
+    brew install jesseduffield/lazygit/lazygit
+    brew install delta
+    success "Git tools installed"
+
+    brew install fnm pnpm
+    success "Node packages installed"
+
+    # Backs the PreToolUse hook the private repo configures in ~/.claude/settings.json
+    brew install rtk
+    success "rtk installed"
+else
+    log "Installing packages with pacman..."
+
+    sudo pacman -S --needed --noconfirm \
+        ripgrep fd fzf zoxide direnv jq wl-clipboard \
+        neovim tree-sitter-cli glow tmux \
+        go lazygit git-delta fnm pnpm \
+        ttf-hack-nerd
+    success "Utilities, Neovim, Tmux, Go, git tools and fonts installed"
+
+    # Sesh and rtk are only in the AUR. rtk backs the PreToolUse hook the
+    # private repo configures in ~/.claude/settings.json
+    yay -S --needed sesh-bin rtk
+    success "Sesh and rtk installed"
+
+    # Ghostty is the terminal. On Omarchy this also makes it the default one
+    # (Super + Return); its config is left alone, ours is already linked
+    if command -v omarchy &>/dev/null; then
+        omarchy install terminal ghostty
+    else
+        sudo pacman -S --needed --noconfirm ghostty
+    fi
+    success "Ghostty installed"
+
+    # Node comes from fnm, which also provides the npm that Mason needs
+    if ! fnm list 2>/dev/null | grep -q "v[0-9]"; then
+        log "Installing Node LTS with fnm..."
+        fnm install --lts
+        fnm default lts-latest
+    fi
+fi
+
+# Go tools. GOBIN is set in shell/.config/shell/user_config, mirror it here
+export GOBIN="${GOBIN:-$HOME/go/bin}"
 go install github.com/arl/gitmux@latest
-gh extension install dlvhdr/gh-dash
-brew install delta
-success "Git tools installed"
+gh extension install dlvhdr/gh-dash || true
+success "gitmux and gh-dash installed"
 
-brew install fnm pnpm
-success "Node packages installed"
-
-# Backs the PreToolUse hook the private repo configures in ~/.claude/settings.json
-brew install rtk
 # Generates ~/.claude/RTK.md, which CLAUDE.md references as @RTK.md.
 # --no-patch still writes RTK.md, and leaves the linked settings.json alone
 rtk init --global --no-patch
-success "rtk installed and initialized"
+success "rtk initialized"
+
+# Plugins at the versions in lazy-lock.json, so the first nvim start is not a download
+log "Restoring Neovim plugins..."
+nvim --headless "+Lazy! restore" +qa 2>&1 || warn "Neovim plugin restore failed, run :Lazy restore inside nvim"
+success "Neovim plugins restored"
 
 # Build and install custom alx CLI
 if [ -d "$PWD/alx" ]; then
@@ -221,10 +328,16 @@ demux_version=$(git -C "$DEMUX_ROOT/main" describe --tags --always)
 ln -sf "$DEMUX_ROOT/main/demux" "$HOME/.local/bin/demux"
 success "demux $demux_version built and installed"
 
+# The shell config is zsh only
+if [ "$(basename "${SHELL:-}")" != zsh ] && [ -t 0 ]; then
+    log "Changing the login shell to zsh..."
+    chsh -s "$(command -v zsh)" || warn "chsh failed, run it by hand: chsh -s $(command -v zsh)"
+fi
+
 echo ""
 echo -e "${GREEN}Setup complete!${NC}"
 
-# === Linux specific packages
+# === Debian/Ubuntu notes, not used by the Arch setup above
 # sudo apt install build-essential ripgrep tmux fd-find -y
 
 # Ruby
