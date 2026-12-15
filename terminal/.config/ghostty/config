@@ -64,3 +64,7 @@ palette = 7=d4d4d4
 palette = 15=ffffff
 
 
+
+# Per-OS overrides. setup links platform.conf to linux.conf on Linux, and
+# leaves it out on macOS, where the optional include is simply skipped.
+config-file = ?"~/.config/ghostty/platform.conf"

@@ -17,3 +17,6 @@ demux/.config/demux/private.toml
 agents/.config/opencode/service.json
 
 docs/
+
+# Linux-only symlink to linux.conf, created by setup
+terminal/.config/ghostty/platform.conf
