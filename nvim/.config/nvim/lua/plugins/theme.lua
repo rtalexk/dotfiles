@@ -24,7 +24,7 @@ return {
       }
       vim.cmd.colorscheme 'tokyonight-moon'
       vim.opt.cursorline = true
-      vim.opt.cursorlineopt = 'number'
+      vim.opt.cursorlineopt = 'both'
       vim.cmd.hi 'Comment gui=none'
     end,
   },
