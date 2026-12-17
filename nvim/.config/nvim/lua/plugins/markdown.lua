@@ -424,6 +424,68 @@ local function keep_hovered_rows_rendered()
   end
 end
 
+-- Overlays replace the background under them and heading and code backgrounds
+-- outrank CursorLine, so the marks on the cursor row are redrawn with it
+local function extend_cursorline()
+  local Updater = require('render-markdown.core.ui').updater
+  local originals = {}
+
+  local function set(buf, mark, opts)
+    opts = vim.tbl_extend('force', opts, { id = mark[1] })
+    opts.ns_id = nil
+    if opts.virt_text_pos == 'win_col' then
+      opts.virt_text_pos = nil
+    end
+    vim.api.nvim_buf_set_extmark(buf, mark[4].ns_id, mark[2], mark[3], opts)
+  end
+
+  local function restore(buf)
+    for _, mark in ipairs(originals[buf] or {}) do
+      local ns = mark[4].ns_id
+      local current = vim.api.nvim_buf_get_extmark_by_id(buf, ns, mark[1], {})
+      if #current > 0 then
+        set(buf, { mark[1], current[1], current[2], mark[4] }, mark[4])
+      end
+    end
+    originals[buf] = nil
+  end
+
+  local function highlighted(details)
+    local group = details.hl_group
+    if type(group) == 'string' and (group:match('^RenderMarkdownH%dBg$') or group == 'RenderMarkdownCode') then
+      return vim.tbl_extend('force', details, { hl_group = 'CursorLine' })
+    elseif details.virt_text then
+      return vim.tbl_extend('force', details, { virt_text = tint(details.virt_text) })
+    end
+  end
+
+  local function apply(buf, win)
+    local row = vim.api.nvim_win_get_cursor(win)[1] - 1
+    local namespaces = {}
+    for name, id in pairs(vim.api.nvim_get_namespaces()) do
+      namespaces[id] = name:find('render-markdown', 1, true) ~= nil
+    end
+    local marks = vim.api.nvim_buf_get_extmarks(buf, -1, { row, 0 }, { row, -1 }, { details = true })
+    originals[buf] = {}
+    for _, mark in ipairs(marks) do
+      local opts = namespaces[mark[4].ns_id] and highlighted(mark[4])
+      if opts then
+        table.insert(originals[buf], mark)
+        set(buf, mark, opts)
+      end
+    end
+  end
+
+  local display = Updater.display
+  function Updater:display()
+    restore(self.buf)
+    display(self)
+    if self.win == vim.api.nvim_get_current_win() and vim.wo[self.win].cursorline then
+      apply(self.buf, self.win)
+    end
+  end
+end
+
 return {
   {
     'MeanderingProgrammer/render-markdown.nvim',
@@ -451,6 +513,7 @@ return {
       require('render-markdown').setup(opts)
       patch_table_rows()
       keep_hovered_rows_rendered()
+      extend_cursorline()
     end,
     opts = {
       change_events = { 'WinEnter' },
